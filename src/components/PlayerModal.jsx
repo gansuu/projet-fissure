@@ -4,7 +4,7 @@ import { todayKey, addDays, mondayOf } from '../lib/dates'
 import {
   buildIndex, prepareHabits, buildSeries, weekScore, activityStreak, weekSum, dayVal, targetOf, unitLabel, fmt, pct,
 } from '../lib/scoring'
-import { Sheet, Bar, SectionTitle, Card } from './Ui'
+import { Sheet, Bar, SectionTitle } from './Ui'
 import LineChart from './LineChart'
 
 // Fiche d'un joueur : uniquement ses habitudes visibles par le groupe
@@ -32,25 +32,19 @@ export default function PlayerModal({ user, habits, onClose }) {
   const streak = activityStreak(visibleLogs, today)
 
   return (
-    <Sheet onClose={onClose}>
-      <div style={{ textAlign: 'center', padding: '0 20px 12px' }}>
-        <div style={{ fontSize: '40px', marginBottom: '8px' }}>{user.emoji}</div>
-        <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '30px', letterSpacing: '1px' }}>{user.username}</div>
-        <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
-          {streak > 0 ? `🔥 ${streak} jour${streak > 1 ? 's' : ''} d’affilée · ` : ''}Score de la semaine : {pct(score)}
-        </div>
+    <Sheet title={`${user.emoji} ${user.username}`} onClose={onClose}>
+      <div className="muted" style={{ marginTop: -6, marginBottom: 6, fontSize: 14 }}>
+        {streak > 0 ? `${streak} jour${streak > 1 ? 's' : ''} d’affilée. ` : ''}Score de la semaine : <b style={{ color: 'var(--text)' }}>{pct(score)}</b>
       </div>
 
       {groupHabits.length === 0 ? (
-        <Card><div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '13px' }}>
-          Aucune habitude partagée
-        </div></Card>
+        <div className="card"><div className="empty">Aucune habitude partagée</div></div>
       ) : logs === null ? (
-        <div style={{ textAlign: 'center', color: 'var(--muted)', padding: '20px' }}>Chargement...</div>
+        <div className="empty">Chargement…</div>
       ) : (
         <>
-          <SectionTitle>CETTE SEMAINE</SectionTitle>
-          <Card>
+          <SectionTitle>Cette semaine</SectionTitle>
+          <div className="card">
             {prepared.map(h => {
               const t = targetOf(h)
               const v = h.target_period === 'day'
@@ -58,20 +52,20 @@ export default function PlayerModal({ user, habits, onClose }) {
                 : weekSum(h, idx, mon)
               const total = h.target_period === 'day' ? t * 7 : t
               return (
-                <div key={h.id} style={{ marginBottom: '10px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                <div key={h.id} style={{ marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 5 }}>
                     <span>{h.emoji} {h.name}</span>
-                    <span style={{ color: 'var(--muted)' }}>{fmt(v)} / {fmt(total)} {unitLabel(h)}</span>
+                    <span className="muted">{fmt(v)} / {fmt(total)} {unitLabel(h)}</span>
                   </div>
-                  <Bar ratio={v / (total || 1)} color="var(--accent)" height={7} />
+                  <Bar ratio={v / (total || 1)} height={7} />
                 </div>
               )
             })}
-            {prepared.length === 0 && <div style={{ fontSize: '13px', color: 'var(--muted)' }}>Aucun objectif</div>}
-          </Card>
+            {prepared.length === 0 && <div className="muted small">Aucun objectif</div>}
+          </div>
 
-          <SectionTitle>PROGRESSION (12 SEMAINES)</SectionTitle>
-          <Card><LineChart points={series} /></Card>
+          <SectionTitle>Progression sur 12 semaines</SectionTitle>
+          <div className="card"><LineChart points={series} /></div>
         </>
       )}
     </Sheet>

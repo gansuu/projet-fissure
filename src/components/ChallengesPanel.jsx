@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { getChallenges, createChallenge, deleteChallenge, getChallengeLogs, getAllProfiles } from '../lib/queries'
 import { todayKey, addDays, mondayOf, lastDayOfMonth, formatDay, daysLeftLabel } from '../lib/dates'
 import { norm, fmt } from '../lib/scoring'
-import { Card, Bar, Sheet, PrimaryButton, inputStyle, Chip, Field } from './Ui'
+import { Bar, Sheet, PrimaryButton, Chip, ChipRow, Field, Segmented } from './Ui'
+import Icon from './Icon'
 
 function ChallengeForm({ names, onSave, onClose }) {
   const today = todayKey()
@@ -44,39 +45,33 @@ function ChallengeForm({ names, onSave, onClose }) {
   }
 
   return (
-    <Sheet title="NOUVEAU DÉFI" onClose={onClose}>
+    <Sheet title="Nouveau défi" onClose={onClose}>
       {names.length === 0 ? (
-        <div style={{ margin: '0 16px 16px', color: 'var(--muted)', fontSize: '13px' }}>
-          Partage d’abord une habitude avec le groupe (🔒 → 👥) pour lancer un défi dessus.
-        </div>
+        <div className="muted">Partage d’abord une habitude avec le groupe pour lancer un défi dessus.</div>
       ) : (
         <>
-          <Field label="Habitude" help={<>Seules les habitudes passées en 👥 Groupe comptent dans un défi.</>}>
-            <div className="hide-scroll" style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
+          <Field label="Habitude" help={<>Seules les habitudes passées en Groupe comptent dans un défi.</>}>
+            <ChipRow>
               {names.map(n => <Chip key={n.key} active={habitName === n.key} onClick={() => setHabitName(n.key)}>{n.emoji} {n.name}</Chip>)}
-            </div>
+            </ChipRow>
           </Field>
           <Field label="Objectif du groupe" help={<>Le total à atteindre par tous les membres réunis, sur la période choisie.</>}>
-            <input type="number" inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} style={inputStyle} />
+            <input className="input" type="number" inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} />
           </Field>
           <Field label="Période">
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {[['week', 'Cette semaine'], ['month', 'Ce mois'], ['custom', 'Dates perso']].map(([k, l]) => (
-                <Chip key={k} active={preset === k} color="var(--accent2)" textColor="#fff" onClick={() => setPreset(k)}>{l}</Chip>
-              ))}
-            </div>
+            <Segmented options={[['week', 'Cette semaine'], ['month', 'Ce mois'], ['custom', 'Dates']]} value={preset} onChange={setPreset} />
             {preset === 'custom' && (
-              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={inputStyle} />
-                <input type="date" value={to} onChange={e => setTo(e.target.value)} style={inputStyle} />
+              <div className="inline">
+                <input className="input" type="date" value={from} onChange={e => setFrom(e.target.value)} />
+                <input className="input" type="date" value={to} onChange={e => setTo(e.target.value)} />
               </div>
             )}
           </Field>
           <Field label="Titre (facultatif)">
-            <input value={title} onChange={e => setTitle(e.target.value)} placeholder="ex: 4 séances cette semaine" style={inputStyle} />
+            <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="ex : 4 séances cette semaine" />
           </Field>
-          {error && <div style={{ margin: '0 16px 12px', color: '#ff6060', fontSize: '13px' }}>{error}</div>}
-          <PrimaryButton onClick={submit} disabled={saving}>{saving ? '...' : 'Lancer le défi'}</PrimaryButton>
+          {error && <div className="err">{error}</div>}
+          <PrimaryButton onClick={submit} disabled={saving}>{saving ? '…' : 'Lancer le défi'}</PrimaryButton>
         </>
       )}
     </Sheet>
@@ -131,15 +126,11 @@ export default function ChallengesPanel({ habits }) {
 
   return (
     <div>
-      <PrimaryButton onClick={() => setShowForm(true)}>＋ Lancer un défi</PrimaryButton>
-      <div style={{ height: '12px' }} />
+      <PrimaryButton onClick={() => setShowForm(true)}><Icon name="plus" size={20} strokeWidth={2.5} />Lancer un défi</PrimaryButton>
+      <div style={{ height: 14 }} />
 
-      {challenges === null && <div style={{ textAlign: 'center', color: 'var(--muted)', padding: '20px' }}>Chargement...</div>}
-      {challenges?.length === 0 && (
-        <Card><div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '13px' }}>
-          Aucun défi pour l’instant
-        </div></Card>
-      )}
+      {challenges === null && <div className="empty">Chargement…</div>}
+      {challenges?.length === 0 && <div className="card"><div className="empty">Aucun défi pour l’instant.</div></div>}
 
       {challenges?.map(c => {
         const logs = logsById[c.id] || []
@@ -151,37 +142,34 @@ export default function ChallengesPanel({ habits }) {
         const byUser = new Map()
         for (const l of logs) byUser.set(l.user_id, (byUser.get(l.user_id) || 0) + Number(l.value))
         const contributors = [...byUser.entries()].sort((a, b) => b[1] - a[1])
-        const status = upcoming ? 'À venir' : over ? (reached ? 'Réussi 🎉' : 'Terminé') : daysLeftLabel(today, c.end_date)
+        const status = upcoming ? 'À venir' : over ? (reached ? 'Réussi' : 'Terminé') : daysLeftLabel(today, c.end_date)
         return (
-          <Card key={c.id}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-              <div style={{ fontSize: '24px' }}>{c.emoji}</div>
+          <div className="card" key={c.id}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+              <div className="tile" aria-hidden="true">{c.emoji}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '15px', fontWeight: '600' }}>{c.title}</div>
-                <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                  {formatDay(c.start_date, { day: 'numeric', month: 'short' })} → {formatDay(c.end_date, { day: 'numeric', month: 'short' })} · {status}
+                <div style={{ fontSize: 16, fontWeight: 700 }}>{c.title}</div>
+                <div className="muted small">
+                  Du {formatDay(c.start_date, { day: 'numeric', month: 'short' })} au {formatDay(c.end_date, { day: 'numeric', month: 'short' })}
                 </div>
+                <div className="small" style={{ fontWeight: 600, color: reached && over ? 'var(--accent)' : 'var(--text)' }}>{status}</div>
               </div>
-              {c.created_by === userId && <div onClick={() => remove(c)} style={{ color: 'var(--muted)', cursor: 'pointer', padding: '4px' }}>🗑</div>}
+              {c.created_by === userId && <button type="button" className="icon-btn" aria-label="Supprimer le défi" onClick={() => remove(c)}><Icon name="x" size={16} /></button>}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-              <span style={{ color: reached ? 'var(--accent)' : 'var(--text)', fontWeight: '600' }}>{fmt(total)} / {fmt(c.target)}</span>
-              <span style={{ color: 'var(--muted)' }}>{Math.round(ratio * 100)}%</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 6 }}>
+              <b style={{ color: reached ? 'var(--accent)' : 'var(--text)' }}>{fmt(total)} / {fmt(c.target)}</b>
+              <span className="muted">{Math.round(ratio * 100)} %</span>
             </div>
-            <Bar ratio={ratio} color={reached ? 'var(--accent)' : 'var(--accent2)'} height={10} />
+            <Bar ratio={ratio} height={10} />
             {contributors.length > 0 && (
-              <div style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {contributors.map(([uid, v]) => {
                   const p = profiles.find(x => x.id === uid)
-                  return (
-                    <div key={uid} style={{ fontSize: '11px', background: 'var(--bg3)', borderRadius: '20px', padding: '4px 10px' }}>
-                      {p?.emoji} {p?.username} · <b>{fmt(v)}</b>
-                    </div>
-                  )
+                  return <span key={uid} className="pill">{p?.emoji} {p?.username} <b style={{ color: 'var(--text)' }}>{fmt(v)}</b></span>
                 })}
               </div>
             )}
-          </Card>
+          </div>
         )
       })}
 

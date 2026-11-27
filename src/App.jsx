@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { DataProvider, useData } from './context/DataContext'
-import BottomNav from './components/BottomNav'
+import Nav from './components/Nav'
+import { Crack } from './components/Icon'
 import LoginPage from './pages/LoginPage'
 import TodayPage from './pages/TodayPage'
 import HabitsPage from './pages/HabitsPage'
@@ -13,11 +14,7 @@ import './styles/globals.css'
 function OfflineBanner() {
   const { online, stale } = useData()
   if (online && !stale) return null
-  return (
-    <div style={{ background: 'rgba(255,107,53,.15)', borderBottom: '1px solid rgba(255,107,53,.4)', color: 'var(--accent2)', fontSize: '12px', textAlign: 'center', padding: '6px 12px', flexShrink: 0 }}>
-      📴 Hors ligne : tu vois tes dernières données, l’enregistrement est désactivé.
-    </div>
-  )
+  return <div className="offline" role="status">Hors ligne : tu vois tes dernières données, l’enregistrement est désactivé.</div>
 }
 
 function AppShell() {
@@ -25,8 +22,10 @@ function AppShell() {
   const [screen, setScreen] = useState('today')
 
   if (loading) return (
-    <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
-      <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '32px', letterSpacing: '4px', color: 'var(--accent)' }}>FISSURE</div>
+    <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: 'var(--bg)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '30px', fontWeight: 800, letterSpacing: '-.03em' }}>
+        <Crack size={34} />Fissure
+      </div>
     </div>
   )
 
@@ -40,26 +39,19 @@ function AppShell() {
     profile: <ProfilePage />,
   }
 
+  function change(key) {
+    setScreen(key)
+    document.getElementById('main')?.scrollTo({ top: 0 })
+  }
+
   return (
     <DataProvider>
-      <div id="fissure-app" style={{
-        width: '100%', maxWidth: '430px', height: '100dvh', margin: '0 auto',
-        display: 'flex', flexDirection: 'column', background: 'var(--bg)', overflow: 'hidden',
-      }}>
-        <div style={{ padding: '16px 20px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-          <div>
-            <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '28px', letterSpacing: '2px', color: 'var(--accent)', lineHeight: 1 }}>FISSURE</div>
-            <div style={{ color: 'var(--muted)', fontSize: '14px', fontWeight: 300 }}>Projet compétition</div>
-          </div>
-        </div>
-
+      <div className="app" id="fissure-app">
         <OfflineBanner />
-
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }} className="hide-scroll">
-          {screens[screen]}
+        <div className="app-body">
+          <Nav current={screen} onChange={change} />
+          <main className="main" id="main">{screens[screen]}</main>
         </div>
-
-        <BottomNav current={screen} onChange={setScreen} />
       </div>
     </DataProvider>
   )

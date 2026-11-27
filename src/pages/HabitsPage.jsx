@@ -2,27 +2,25 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useData } from '../context/DataContext'
 import { targetLabel } from '../lib/scoring'
-import { SectionTitle, PrimaryButton, ErrorBanner, Heading } from '../components/Ui'
+import { SectionTitle, ErrorBanner, Heading } from '../components/Ui'
+import Icon from '../components/Icon'
 import HabitForm from '../components/HabitForm'
 
 function Row({ h, onEdit, onToggleVisibility }) {
   const shared = h.visibility === 'group'
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--border)', opacity: h.archived ? .55 : 1 }}>
-      <div style={{ width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', background: 'var(--bg3)', flexShrink: 0 }}>
-        {h.emoji || '🎯'}
-      </div>
+    <div className="row" style={{ opacity: h.archived ? .6 : 1 }}>
+      <div className="tile" aria-hidden="true">{h.emoji || '🎯'}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '15px', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.name}</div>
-        <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '1px' }}>{targetLabel(h)}</div>
+        <div style={{ fontWeight: 700, fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
+        <div className="muted small">{targetLabel(h)}</div>
       </div>
-      <div onClick={() => onToggleVisibility(h)}
-        style={{ fontSize: '11px', fontWeight: '600', padding: '6px 10px', borderRadius: '20px', cursor: 'pointer', flexShrink: 0,
-          background: shared ? 'rgba(71,196,255,.12)' : 'var(--bg3)', color: shared ? 'var(--accent3)' : 'var(--muted)',
-          border: `1px solid ${shared ? 'rgba(71,196,255,.35)' : 'var(--border)'}` }}>
-        {shared ? '👥 Groupe' : '🔒 Privée'}
-      </div>
-      <div onClick={() => onEdit(h)} style={{ fontSize: '18px', color: 'var(--muted)', cursor: 'pointer', padding: '4px' }}>⚙︎</div>
+      <button type="button" className={`pill${shared ? ' accent' : ''}`} style={{ minHeight: 38, padding: '0 12px' }}
+        aria-label={shared ? 'Visible par le groupe. Passer en privée' : 'Privée. Partager avec le groupe'}
+        onClick={() => onToggleVisibility(h)}>
+        <Icon name={shared ? 'users' : 'lock'} size={15} />{shared ? 'Groupe' : 'Privée'}
+      </button>
+      <button type="button" className="icon-btn" aria-label={`Modifier ${h.name}`} onClick={() => onEdit(h)}><Icon name="sliders" size={18} /></button>
     </div>
   )
 }
@@ -30,50 +28,39 @@ function Row({ h, onEdit, onToggleVisibility }) {
 export default function HabitsPage() {
   const { profile } = useAuth()
   const { habits, loading, error, setError, saveHabit, removeHabit } = useData()
-  const [form, setForm] = useState(null) // null | { habit } | { habit: null }
+  const [form, setForm] = useState(null) // null | { habit }
   const [showArchived, setShowArchived] = useState(false)
 
   const active = habits.filter(h => !h.archived)
   const archived = habits.filter(h => h.archived)
+  const toggle = h => saveHabit({ id: h.id, visibility: h.visibility === 'group' ? 'private' : 'group' })
 
   return (
-    <div>
-      <Heading help={<>Touche <b>👥 Groupe</b> / <b>🔒 Privée</b> pour choisir qui voit une habitude. Touche <b>⚙︎</b> pour la modifier, l’archiver (l’historique reste) ou la supprimer.</>}>MES HABITUDES</Heading>
-
+    <div className="page">
+      <Heading help={<>Touche <b>Groupe</b> ou <b>Privée</b> pour choisir qui voit une habitude. Touche le bouton à droite pour la modifier, l’archiver (l’historique reste) ou la supprimer.</>}>Mes habitudes</Heading>
       <ErrorBanner message={error} onClose={() => setError('')} />
-      <PrimaryButton onClick={() => setForm({ habit: null })}>＋ Nouvelle habitude</PrimaryButton>
 
-      <SectionTitle>ACTIVES ({active.length})</SectionTitle>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius, 16px)', padding: '0 16px', margin: '0 16px 12px' }}>
-        {loading && <div style={{ textAlign: 'center', color: 'var(--muted)', padding: '20px 0' }}>Chargement...</div>}
-        {!loading && active.length === 0 && (
-          <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '13px', padding: '18px 0' }}>Aucune habitude</div>
-        )}
-        {active.map(h => (
-          <Row key={h.id} h={h} onEdit={h => setForm({ habit: h })}
-            onToggleVisibility={h => saveHabit({ id: h.id, visibility: h.visibility === 'group' ? 'private' : 'group' })} />
-        ))}
+      <div className="card tight">
+        {loading && <div className="empty">Chargement…</div>}
+        {!loading && active.length === 0 && <div className="empty">Aucune habitude. Touche « Nouvelle » pour commencer.</div>}
+        {active.map(h => <Row key={h.id} h={h} onEdit={h => setForm({ habit: h })} onToggleVisibility={toggle} />)}
       </div>
 
       {archived.length > 0 && (
         <>
           <SectionTitle right={
-            <div onClick={() => setShowArchived(s => !s)} style={{ fontSize: '12px', color: 'var(--accent)', cursor: 'pointer' }}>
-              {showArchived ? 'Masquer' : 'Afficher'}
-            </div>
-          }>ARCHIVÉES ({archived.length})</SectionTitle>
+            <button type="button" className="link-btn" onClick={() => setShowArchived(s => !s)}>{showArchived ? 'Masquer' : 'Afficher'}</button>
+          }>Archivées ({archived.length})</SectionTitle>
           {showArchived && (
-            <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius, 16px)', padding: '0 16px', margin: '0 16px 12px' }}>
-              {archived.map(h => (
-                <Row key={h.id} h={h} onEdit={h => setForm({ habit: h })}
-                  onToggleVisibility={h => saveHabit({ id: h.id, visibility: h.visibility === 'group' ? 'private' : 'group' })} />
-              ))}
+            <div className="card tight">
+              {archived.map(h => <Row key={h.id} h={h} onEdit={h => setForm({ habit: h })} onToggleVisibility={toggle} />)}
             </div>
           )}
         </>
       )}
 
-      <div style={{ height: '12px' }} />
+      <button type="button" className="fab" onClick={() => setForm({ habit: null })}><Icon name="plus" size={22} strokeWidth={2.5} />Nouvelle</button>
+      <div style={{ height: 70 }} />
 
       {form && (
         <HabitForm

@@ -8,7 +8,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [theme, setThemeState] = useState('dark')
+  const [theme, setThemeState] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'))
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {

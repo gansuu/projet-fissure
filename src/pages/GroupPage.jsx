@@ -4,11 +4,9 @@ import { useData } from '../context/DataContext'
 import { getAllProfiles, getVisibleHabits, getLogsRange } from '../lib/queries'
 import { lastDayOfMonth, MONTHS_SHORT, pad } from '../lib/dates'
 import { norm, fmt } from '../lib/scoring'
-import { Chip, ChipRow, Card, Heading } from '../components/Ui'
+import { Chip, ChipRow, Heading, Segmented } from '../components/Ui'
 import PlayerModal from '../components/PlayerModal'
 import ChallengesPanel from '../components/ChallengesPanel'
-
-const RANK_COLORS = ['#FFD700', '#C0C0C0', '#CD7F32']
 
 export default function GroupPage() {
   const { session } = useAuth()
@@ -75,50 +73,44 @@ export default function GroupPage() {
   const current = names.find(n => n.key === habitKey)
 
   return (
-    <div>
-      <Heading help={<>Tu vois uniquement les habitudes que tes amis ont passées en <b>👥 Groupe</b>. Touche un joueur pour voir sa fiche. Pour apparaître ici, passe une de tes habitudes en 👥 Groupe.</>}>GROUPE</Heading>
+    <div className="page">
+      <Heading help={<>Tu vois uniquement les habitudes que tes amis ont passées en <b>Groupe</b>. Touche un joueur pour voir sa fiche. Pour apparaître ici, passe une de tes habitudes en Groupe.</>}>Le groupe</Heading>
 
-      <ChipRow>
-        <Chip active={tab === 'rank'} onClick={() => setTab('rank')}>🏆 Classement</Chip>
-        <Chip active={tab === 'challenges'} onClick={() => setTab('challenges')}>🎯 Défis</Chip>
-      </ChipRow>
+      <Segmented options={[['rank', 'Classement'], ['challenges', 'Défis']]} value={tab} onChange={setTab} />
 
-      {error && <div style={{ margin: '0 16px 12px', color: '#ff6060', fontSize: '13px' }}>{error}</div>}
+      {error && <div className="err">{error}</div>}
 
       {tab === 'challenges' ? <ChallengesPanel habits={habits} /> : (
         <>
           <ChipRow>
-            {years.map(y => <Chip key={y} active={year === y} color="var(--accent2)" textColor="#fff" onClick={() => setYear(y)}>{y}</Chip>)}
-          </ChipRow>
-          <ChipRow>
-            <Chip active={month === 0} color="var(--accent3)" onClick={() => setMonth(0)}>Année</Chip>
-            {MONTHS_SHORT.map((m, i) => <Chip key={m} active={month === i + 1} color="var(--accent3)" onClick={() => setMonth(i + 1)}>{m}</Chip>)}
-          </ChipRow>
-          <ChipRow>
             {names.map(n => <Chip key={n.key} active={habitKey === n.key} onClick={() => setHabitKey(n.key)}>{n.emoji} {n.name}</Chip>)}
+          </ChipRow>
+          {years.length > 1 && (
+            <ChipRow>
+              {years.map(y => <Chip key={y} active={year === y} onClick={() => setYear(y)}>{y}</Chip>)}
+            </ChipRow>
+          )}
+          <ChipRow>
+            <Chip active={month === 0} onClick={() => setMonth(0)}>{years.length > 1 ? 'Toute l’année' : `Année ${year}`}</Chip>
+            {MONTHS_SHORT.map((m, i) => <Chip key={m} active={month === i + 1} onClick={() => setMonth(i + 1)}>{m}</Chip>)}
           </ChipRow>
 
           {names.length === 0 ? (
-            <Card><div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '13px', padding: '12px 0' }}>
-              Aucune habitude partagée
-            </div></Card>
+            <div className="card"><div className="empty">Aucune habitude partagée pour l’instant.</div></div>
           ) : (
-            <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius, 16px)', margin: '0 16px 16px', overflow: 'hidden' }}>
-              {loading && <div style={{ padding: '24px', textAlign: 'center', color: 'var(--muted)' }}>Chargement...</div>}
-              {!loading && rows.length === 0 && <div style={{ padding: '24px', textAlign: 'center', color: 'var(--muted)' }}>Aucune donnée sur cette période</div>}
+            <div className="card tight">
+              {loading && <div className="empty">Chargement…</div>}
+              {!loading && rows.length === 0 && <div className="empty">Aucune donnée sur cette période</div>}
               {!loading && rows.map((u, i) => (
-                <div key={u.id} onClick={() => setSelected(u)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', cursor: 'pointer', borderBottom: i < rows.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                  <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '22px', width: '32px', textAlign: 'center', flexShrink: 0, color: u.total > 0 ? (RANK_COLORS[i] || 'var(--muted2)') : 'var(--muted2)' }}>{i + 1}</div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '50%', fontSize: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'var(--bg3)' }}>{u.emoji}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '15px', fontWeight: '600' }}>{u.username}{u.id === session.user.id ? ' (moi)' : ''}</div>
+                <button type="button" key={u.id} className="rank" onClick={() => setSelected(u)}>
+                  <div className="pos">{i + 1}</div>
+                  <div className="avatar" aria-hidden="true">{u.emoji}</div>
+                  <div style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: 16 }}>{u.username}{u.id === session.user.id ? ' (moi)' : ''}</div>
+                  <div className="val">
+                    <b>{fmt(u.total)}</b>
+                    <span className="muted" style={{ fontSize: 12 }}>{current?.unit}</span>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '22px', color: 'var(--accent)' }}>{fmt(u.total)}</div>
-                    <div style={{ fontSize: '10px', color: 'var(--muted)' }}>{current?.unit}</div>
-                  </div>
-                </div>
+                </button>
               ))}
             </div>
           )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Field, inputStyle } from './Ui'
+import { Field } from './Ui'
 
 // Rappel quotidien : un événement répétitif à ajouter à son agenda (iPhone, Android, Google Agenda…).
 function buildIcs(time, url) {
@@ -46,11 +46,9 @@ export default function ReminderCard() {
   return (
     <Field label="Heure du rappel"
       help={<>Ajoute à ton agenda un événement qui se répète chaque jour : il te rappelle de cocher tes habitudes, avec le lien de l’app.</>}>
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <input type="time" value={time} onChange={e => setTime(e.target.value || '21:00')} style={{ ...inputStyle, flex: 1 }} />
-        <button onClick={download} style={{ background: 'var(--accent)', color: '#000', border: 'none', borderRadius: '12px', padding: '0 18px', fontWeight: 700, fontSize: '14px', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer' }}>
-          Ajouter
-        </button>
+      <div className="inline">
+        <input className="input" type="time" value={time} onChange={e => setTime(e.target.value || '21:00')} aria-label="Heure du rappel" style={{ flex: 1 }} />
+        <button type="button" className="btn small" onClick={download}>Ajouter</button>
       </div>
     </Field>
   )

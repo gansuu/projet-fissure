@@ -4,7 +4,8 @@ import { todayKey, addDays, mondayOf, formatDay } from '../lib/dates'
 import {
   prepareHabits, buildSeries, weekScore, periodScore, dayVal, weekSum, targetOf, unitLabel, fmt, pct,
 } from '../lib/scoring'
-import { SectionTitle, Card, Chip, ChipRow, Bar, Heading } from '../components/Ui'
+import { SectionTitle, Chip, ChipRow, Bar, Heading, Segmented } from '../components/Ui'
+import Icon from '../components/Icon'
 import LineChart from '../components/LineChart'
 import Heatmap from '../components/Heatmap'
 
@@ -56,98 +57,90 @@ export default function ProgressPage() {
   const noHabits = prepared.length === 0
 
   return (
-    <div>
-      <Heading help={<>La courbe montre la part de tes objectifs atteints (100 % = tout est rempli) : <b>Jour</b> sur 30 jours, <b>Semaine</b> sur 12 semaines, <b>Mois</b> sur 12 mois, <b>Année</b> mois par mois. Dans le calendrier, plus la case est colorée, plus la journée est remplie : touche une case pour le détail.</>}>MES PROGRÈS</Heading>
+    <div className="page wide">
+      <Heading help={<>La courbe montre la part de tes objectifs atteints (100 % = tout est rempli) : <b>Jour</b> sur 30 jours, <b>Semaine</b> sur 12 semaines, <b>Mois</b> sur 12 mois, <b>Année</b> mois par mois. Dans le calendrier, plus la case est colorée, plus la journée est remplie : touche une case pour le détail.</>}>Mes progrès</Heading>
 
       {noHabits ? (
-        <Card><div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '13px', padding: '12px 0' }}>
-          Crée une habitude pour voir ta courbe.
-        </div></Card>
+        <div className="card"><div className="empty">Crée une habitude pour voir ta courbe.</div></div>
       ) : (
         <>
-          <ChipRow>
-            {SCALES.map(s => <Chip key={s.key} active={scale === s.key} color="var(--accent2)" textColor="#fff" onClick={() => setScale(s.key)}>{s.label}</Chip>)}
-          </ChipRow>
+          <Segmented options={SCALES.map(s => [s.key, s.label])} value={scale} onChange={setScale} />
           <ChipRow>
             <Chip active={habitId === 'all'} onClick={() => setHabitId('all')}>Toutes</Chip>
             {prepared.map(h => <Chip key={h.id} active={habitId === h.id} onClick={() => setHabitId(h.id)}>{h.emoji} {h.name}</Chip>)}
           </ChipRow>
 
-          <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-              <div>
-                <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--muted)', letterSpacing: '.8px', textTransform: 'uppercase' }}>
-                  {scale === 'year' ? `Score ${year}` : 'Moyenne'}
-                </div>
-                <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '34px', color: 'var(--accent)', lineHeight: 1.1 }}>
-                  {pct(scale === 'year' ? yearScore : avg)}
-                </div>
-              </div>
-              {scale === 'year' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button disabled={year <= firstYear} onClick={() => setYear(y => y - 1)} style={yearBtn(year <= firstYear)}>◀</button>
-                  <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '20px' }}>{year}</div>
-                  <button disabled={year >= thisYear} onClick={() => setYear(y => y + 1)} style={yearBtn(year >= thisYear)}>▶</button>
-                </div>
-              )}
-            </div>
-            <LineChart key={scale + habitId + year} points={series} />
-          </Card>
-
-          <SectionTitle>CALENDRIER</SectionTitle>
-          <Card style={{ padding: '14px 10px' }}>
-            <Heatmap habits={used} idx={idx} today={today} selected={selDay} onSelect={setSelDay} />
-            {selDay && (
-              <div style={{ marginTop: '10px', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', marginBottom: '6px' }}>
-                  {formatDay(selDay, { weekday: 'long', day: 'numeric', month: 'long' })}
-                </div>
-                {used.map(h => {
-                  const v = dayVal(h, idx, selDay)
-                  return (
-                    <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '3px 0', color: v ? 'var(--text)' : 'var(--muted)' }}>
-                      <span>{h.emoji} {h.name}</span>
-                      <span>{h.kind === 'check' ? (v ? '✓' : '—') : `${fmt(v)} ${unitLabel(h)}`}</span>
+          <div className="grid-2">
+            <div>
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                  <div>
+                    <div className="muted small" style={{ fontWeight: 600 }}>{scale === 'year' ? `Score ${year}` : `Moyenne, ${SCALES.find(s => s.key === scale).hint}`}</div>
+                    <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: '-.04em', color: 'var(--accent)', lineHeight: 1.1 }}>
+                      {pct(scale === 'year' ? yearScore : avg)}
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </Card>
-
-          <SectionTitle>BILAN DE LA SEMAINE</SectionTitle>
-          <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <div style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '34px', color: 'var(--accent)' }}>{pct(cur)}</div>
-              <div style={{ fontSize: '12px', color: delta == null ? 'var(--muted)' : delta >= 0 ? 'var(--accent)' : 'var(--accent2)' }}>
-                {delta == null ? '' : `${delta >= 0 ? '▲ +' : '▼ '}${delta} pts vs sem. dernière`}
-              </div>
-            </div>
-            <div style={{ marginTop: '10px' }}>
-              {weekRows.map(r => (
-                <div key={r.h.id} style={{ marginBottom: '10px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                    <span>{r.h.emoji} {r.h.name}</span>
-                    <span style={{ color: 'var(--muted)' }}>{fmt(r.v)} / {fmt(r.total)} {unitLabel(r.h)}</span>
                   </div>
-                  <Bar ratio={r.ratio} color={r.ratio >= 1 ? 'var(--accent)' : 'var(--accent2)'} height={7} />
+                  {scale === 'year' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <button type="button" className="icon-btn" aria-label="Année précédente" disabled={year <= firstYear} style={{ opacity: year <= firstYear ? .35 : 1 }} onClick={() => setYear(y => y - 1)}><Icon name="left" size={16} /></button>
+                      <b style={{ fontSize: 17 }}>{year}</b>
+                      <button type="button" className="icon-btn" aria-label="Année suivante" disabled={year >= thisYear} style={{ opacity: year >= thisYear ? .35 : 1 }} onClick={() => setYear(y => y + 1)}><Icon name="right" size={16} /></button>
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-            {weekRows.length > 1 && best && worst && best.h.id !== worst.h.id && (
-              <div style={{ fontSize: '12px', color: 'var(--muted)', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                💪 Meilleure : <b style={{ color: 'var(--text)' }}>{best.h.name}</b> ({pct(best.ratio)}) · 🎯 À relancer : <b style={{ color: 'var(--text)' }}>{worst.h.name}</b> ({pct(worst.ratio)})
+                <LineChart key={scale + habitId + year} points={series} />
               </div>
-            )}
-          </Card>
+
+              <SectionTitle>Calendrier</SectionTitle>
+              <div className="card" style={{ padding: '14px 10px' }}>
+                <Heatmap habits={used} idx={idx} today={today} selected={selDay} onSelect={setSelDay} />
+                {selDay && (
+                  <div style={{ marginTop: 12, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>
+                      {formatDay(selDay, { weekday: 'long', day: 'numeric', month: 'long' })}
+                    </div>
+                    {used.map(h => {
+                      const v = dayVal(h, idx, selDay)
+                      return (
+                        <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, padding: '4px 0', color: v ? 'var(--text)' : 'var(--muted)' }}>
+                          <span>{h.emoji} {h.name}</span>
+                          <span>{h.kind === 'check' ? (v ? 'Fait' : '—') : `${fmt(v)} ${unitLabel(h)}`}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <SectionTitle>Bilan de la semaine</SectionTitle>
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
+                  <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-.04em', color: 'var(--accent)', lineHeight: 1 }}>{pct(cur)}</div>
+                  <div className="small" style={{ fontWeight: 600, color: delta == null ? 'var(--muted)' : delta >= 0 ? 'var(--accent)' : 'var(--accent2)' }}>
+                    {delta == null ? '' : `${delta >= 0 ? '+' : ''}${delta} pts sur la semaine dernière`}
+                  </div>
+                </div>
+                {weekRows.map(r => (
+                  <div key={r.h.id} style={{ marginBottom: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 5 }}>
+                      <span>{r.h.emoji} {r.h.name}</span>
+                      <span className="muted">{fmt(r.v)} / {fmt(r.total)} {unitLabel(r.h)}</span>
+                    </div>
+                    <Bar ratio={r.ratio} height={7} />
+                  </div>
+                ))}
+                {weekRows.length > 1 && best && worst && best.h.id !== worst.h.id && (
+                  <div className="muted small" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                    Meilleure : <b style={{ color: 'var(--text)' }}>{best.h.name}</b> ({pct(best.ratio)}). À relancer : <b style={{ color: 'var(--text)' }}>{worst.h.name}</b> ({pct(worst.ratio)}).
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </>
       )}
-      <div style={{ height: '12px' }} />
     </div>
   )
 }
-
-const yearBtn = disabled => ({
-  width: '30px', height: '30px', borderRadius: '50%', border: '1px solid var(--border)',
-  background: 'var(--bg3)', color: 'var(--text)', fontSize: '11px', cursor: 'pointer', opacity: disabled ? .3 : 1,
-})
