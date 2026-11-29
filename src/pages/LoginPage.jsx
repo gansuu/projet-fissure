@@ -8,7 +8,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState('')
@@ -21,8 +20,7 @@ export default function LoginPage() {
       if (error) setError(error.message)
     } else {
       if (!username.trim()) { setError('Choisis un pseudo.'); setLoading(false); return }
-      if (!inviteCode.trim()) { setError('Entre le code d’invitation.'); setLoading(false); return }
-      const { error } = await signUp(email, password, username, inviteCode.trim())
+      const { error } = await signUp(email, password, username)
       if (error) setError(error.message)
       else setSuccess('Compte créé. Tu peux te connecter.')
     }
@@ -32,7 +30,7 @@ export default function LoginPage() {
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'grid', placeItems: 'center', padding: 24 }}>
       <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: 380 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 44, fontWeight: 800, letterSpacing: '-.04em', lineHeight: 1 }}>
+        <div className="logo-big">
           <Crack size={46} />Fissure
         </div>
         <div className="muted" style={{ margin: '8px 0 30px', fontSize: 16 }}>Tes habitudes, en équipe.</div>
@@ -44,12 +42,6 @@ export default function LoginPage() {
           <div className="field">
             <label className="field-label" htmlFor="pseudo">Pseudo</label>
             <input id="pseudo" className="input" value={username} onChange={e => setUsername(e.target.value)} placeholder="ex : Thomas" autoComplete="nickname" />
-          </div>
-        )}
-        {mode === 'register' && (
-          <div className="field">
-            <label className="field-label" htmlFor="invite">Code d’invitation</label>
-            <input id="invite" className="input" value={inviteCode} onChange={e => setInviteCode(e.target.value)} placeholder="FISSURE-XXXXXX" autoCapitalize="characters" />
           </div>
         )}
         <div className="field">

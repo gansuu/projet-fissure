@@ -3,87 +3,109 @@ import { useAuth } from '../context/AuthContext'
 import { useData } from '../context/DataContext'
 import { todayKey, addDays, mondayOf, formatDay, weekDays, fromKey, DAYS_SHORT } from '../lib/dates'
 import {
-  prepareHabits, weekScore, activityStreak, habitStreak, dayVal, dayActivity, weekSum, targetOf, unitLabel, fmt, pct,
+  prepareHabits, weekScore, activityStreak, dayVal, dayActivity, weekSum, targetOf, unitLabel, fmt, pct, extraVal, norm,
 } from '../lib/scoring'
-import { Bar, ErrorBanner, PrimaryButton, HelpButton, HelpBubble, SectionTitle } from '../components/Ui'
+import { ErrorBanner, PrimaryButton, HelpButton, HelpBubble, SectionTitle } from '../components/Ui'
+import { MuscleSheet, BikeSheet } from '../components/DaySheets'
+import FriendsStrip from '../components/FriendsStrip'
 import Icon from '../components/Icon'
 
-function stepFor(h) {
-  const t = Number(h.target_value) || 1
-  if (h.kind === 'duration') return t >= 60 ? 15 : 5
-  if (t >= 5000) return 1000
-  if (t >= 500) return 100
-  if (t >= 50) return 10
-  return 1
-}
+const isSteps = h => h.kind === 'count' && norm(h.unit) === 'pas'
 
-function HabitRow({ h, day, today, idx, setDayValue }) {
+function HabitTile({ h, day, idx, extraIdx, logs, setDayValue, onMuscles, onBike }) {
   const [draft, setDraft] = useState(null)
   const isDayHabit = h.target_period === 'day'
-  const v = dayVal(h, idx, day)
+  const total = dayVal(h, idx, day)
+  const extra = extraVal(h, extraIdx, day)
+  const real = Math.max(0, total - extra)
   const wsum = weekSum(h, idx, mondayOf(day))
   const target = targetOf(h)
-  const progress = isDayHabit ? v : wsum
+  const progress = isDayHabit ? total : wsum
   const ratio = target ? Math.min(1, progress / target) : 0
-  const done = ratio >= 1
-  const streak = habitStreak(h, idx, today)
   const unit = unitLabel(h)
+  const log = logs.find(l => l.habit_id === h.id && l.date === day)
+  const lock = h.visibility !== 'group'
 
-  let sub
+  const Top = ({ right }) => (
+    <div className="tile-top">
+      <span className="emo" aria-hidden="true">{h.emoji || '🎯'}</span>
+      <span>{right}</span>
+    </div>
+  )
+  const Name = () => (
+    <div className="tile-name">
+      <span>{h.name}</span>
+      {lock && <span className="muted" title="Privée" aria-label="Privée" style={{ display: 'grid' }}><Icon name="lock" size={13} /></span>}
+    </div>
+  )
+
+  // ── Habitude à cocher ──
   if (h.kind === 'check') {
-    sub = isDayHabit ? (v ? 'Fait' : 'À faire') : `${fmt(wsum)} sur ${fmt(target)} cette semaine`
-  } else if (isDayHabit) {
-    sub = `${fmt(v)} sur ${fmt(target)} ${unit}`
-  } else {
-    sub = `${fmt(wsum)} sur ${fmt(target)} ${unit} cette semaine`
-  }
-
-  function commit() {
-    if (draft === null) return
-    setDayValue(h, day, Math.max(0, Number(draft) || 0))
-    setDraft(null)
-  }
-
-  return (
-    <div className="habit">
-      <div className={`habit-main${h.kind === 'check' ? '' : ' has-stepper'}`}>
-        <div className="tile" aria-hidden="true">{h.emoji || '🎯'}</div>
-        <div className="habit-text">
-          <div className="habit-name">
-            <span>{h.name}</span>
-            {h.visibility !== 'group' && <span className="muted" title="Privée" aria-label="Privée" style={{ display: 'grid' }}><Icon name="lock" size={13} /></span>}
-          </div>
-          <div className={`habit-sub${done ? ' done' : ''}`}>
-            {sub}
-            {streak >= 2 && <> · <span style={{ color: 'var(--accent2)', fontWeight: 600 }}>{streak}{isDayHabit ? ' j' : ' sem.'} de suite</span></>}
-          </div>
-        </div>
-
-        {h.kind === 'check' ? (
-          <button type="button" className="check" aria-pressed={v > 0} aria-label={`${h.name} : ${v > 0 ? 'fait' : 'à faire'}`}
-            onClick={() => setDayValue(h, day, v > 0 ? 0 : 1)}>
-            <Icon name="check" size={24} strokeWidth={3} />
+    const done = total > 0
+    const weekInfo = isDayHabit ? '' : `${fmt(wsum)} sur ${fmt(target)}`
+    const muscles = log?.muscles || []
+    return (
+      <div className={`tile-card${done ? ' done' : ''}`}>
+        <Top right={weekInfo} />
+        <Name />
+        {done && h.track_muscles
+          ? <button type="button" className="tile-sub" style={{ textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 }}
+              onClick={() => onMuscles(h, day, muscles)}>{muscles.length ? muscles.join(', ') : 'Choisir les muscles'}</button>
+          : <div className="tile-sub">{done ? 'Fait' : isDayHabit ? 'À faire' : ''}</div>}
+        {done ? (
+          <button type="button" className="tile-done-btn" aria-pressed="true" aria-label={`${h.name} : fait, toucher pour annuler`}
+            onClick={() => setDayValue(h, day, 0)}>
+            <Icon name="check" size={18} strokeWidth={3} />Fait
           </button>
         ) : (
-          <div className="stepper">
-            <button type="button" aria-label="Retirer" onClick={() => setDayValue(h, day, Math.max(0, v - stepFor(h)))}><Icon name="minus" size={18} /></button>
-            <input type="number" inputMode="decimal" value={draft ?? (v || '')} placeholder="0" aria-label={`${h.name}, valeur du jour`}
-              onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
-            <button type="button" className="plus" aria-label="Ajouter" onClick={() => setDayValue(h, day, v + stepFor(h))}><Icon name="plus" size={18} /></button>
-          </div>
+          <button type="button" className="tile-todo-btn" aria-pressed="false" aria-label={`${h.name} : marquer comme fait`}
+            onClick={() => { setDayValue(h, day, 1); if (h.track_muscles) onMuscles(h, day, []) }}>
+            Fait
+          </button>
         )}
       </div>
-      {target > 0 && h.kind !== 'check' && <Bar ratio={ratio} height={6} />}
+    )
+  }
+
+  // ── Quantité ou durée : une case où l'on tape son chiffre ──
+  const commit = () => {
+    if (draft === null) return
+    setDayValue(h, day, Math.max(0, Number(String(draft).replace(/\s/g, '').replace(',', '.')) || 0))
+    setDraft(null)
+  }
+  const sub = isDayHabit ? `sur ${fmt(target)} ${unit}` : `${fmt(wsum)} sur ${fmt(target)} ${unit} cette sem.`
+  return (
+    <div className="tile-card">
+      <Top right={target ? sub : ''} />
+      <label htmlFor={`v-${h.id}`} className="tile-name" style={{ cursor: 'text' }}>
+        <span>{h.name}</span>
+        {lock && <span className="muted" title="Privée" aria-label="Privée" style={{ display: 'grid' }}><Icon name="lock" size={13} /></span>}
+      </label>
+      {target > 0 && <div className="tile-bar"><i style={{ width: `${Math.round(ratio * 100)}%` }} /></div>}
+      <div className="num-row">
+        <input id={`v-${h.id}`} className="num-input" type="text" inputMode="decimal" autoComplete="off"
+          value={draft ?? (real ? String(real) : '')} placeholder={unit}
+          aria-label={`${h.name}, ${unit} du jour`}
+          onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
+        {isSteps(h) && (
+          <button type="button" className="bike-btn" aria-label="Ajouter une sortie à vélo, convertie en pas" onClick={() => onBike(h, day, extra)}>
+            <Icon name="bike" size={22} />
+          </button>
+        )}
+      </div>
+      <div className="extra-note">{extra > 0 ? `dont ${fmt(extra)} pas équivalents vélo` : ''}</div>
     </div>
   )
 }
 
 export default function TodayPage({ go }) {
   const { profile } = useAuth()
-  const { habits, logs, idx, loading, error, setError, setDayValue } = useData()
+  const { habits, logs, idx, extraIdx, loading, error, setError, setDayValue, patchDay } = useData()
   const today = todayKey()
   const [day, setDay] = useState(today)
   const [scoreHelp, setScoreHelp] = useState(false)
+  const [muscleFor, setMuscleFor] = useState(null) // { habit, day, initial }
+  const [bikeFor, setBikeFor] = useState(null) // { habit, day, current }
 
   const active = habits.filter(h => !h.archived)
   const prepared = useMemo(() => prepareHabits(habits, idx), [habits, idx])
@@ -97,6 +119,9 @@ export default function TodayPage({ go }) {
   const weekLabel = mon === thisMon ? 'Cette semaine'
     : `Semaine du ${formatDay(mon, { day: 'numeric', month: 'long' })}`
 
+  // Ai-je déjà fait cette habitude aujourd'hui ? (pour la phrase « à ton tour »)
+  const myDone = name => active.some(h => norm(h.name) === norm(name) && dayVal(h, idx, today) > 0)
+
   return (
     <div className="page">
       <div className="hello">
@@ -105,10 +130,12 @@ export default function TodayPage({ go }) {
           <small>{formatDay(today, { weekday: 'long', day: 'numeric', month: 'long' })}</small>
           <h1>Salut {profile?.username || ''}</h1>
         </div>
-        <span className={`pill${streak > 0 ? ' flame' : ''}`} title="Jours d’affilée avec une activité">
+        <span className={`pill${streak > 0 ? ' flame' : ''}`} title="Jours de suite avec une activité (un jour de repos par semaine est pardonné)">
           <Icon name="flame" size={15} />{streak} jour{streak > 1 ? 's' : ''}
         </span>
       </div>
+
+      <FriendsStrip today={today} myDone={myDone} />
 
       <section className="week" aria-label="Ma semaine">
         <div className="week-head">
@@ -143,20 +170,37 @@ export default function TodayPage({ go }) {
 
       <ErrorBanner message={error} onClose={() => setError('')} />
 
-      <SectionTitle help={<>Coche ou saisis ta journée. Le cadenas indique une habitude que toi seul(e) vois. Pour un autre jour, touche-le dans la semaine ci-dessus.</>}>
+      <SectionTitle help={<>Touche <b>Fait</b> pour une habitude à cocher, ou tape ton chiffre dans la case. Le petit vélo convertit une sortie en pas équivalents. Le cadenas indique une habitude que toi seul(e) vois.</>}>
         {isToday ? 'Aujourd’hui' : formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}
       </SectionTitle>
 
-      <div className="card tight">
-        {loading && <div className="empty">Chargement…</div>}
-        {!loading && active.length === 0 && (
+      {loading && <div className="card"><div className="empty">Chargement…</div></div>}
+      {!loading && active.length === 0 && (
+        <div className="card">
           <div className="empty">
             Aucune habitude pour l’instant.
             <div style={{ marginTop: 14 }}><PrimaryButton onClick={() => go('habits')}>Créer ma première habitude</PrimaryButton></div>
           </div>
-        )}
-        {active.map(h => <HabitRow key={h.id} h={h} day={day} today={today} idx={idx} setDayValue={setDayValue} />)}
+        </div>
+      )}
+      <div className="tiles">
+        {active.map(h => (
+          <HabitTile key={h.id + day} h={h} day={day} idx={idx} extraIdx={extraIdx} logs={logs} setDayValue={setDayValue}
+            onMuscles={(habit, d, initial) => setMuscleFor({ habit, day: d, initial })}
+            onBike={(habit, d, current) => setBikeFor({ habit, day: d, current })} />
+        ))}
       </div>
+
+      {muscleFor && (
+        <MuscleSheet habit={muscleFor.habit} initial={muscleFor.initial}
+          onSave={(habit, muscles) => patchDay(habit, muscleFor.day, { muscles })}
+          onClose={() => setMuscleFor(null)} />
+      )}
+      {bikeFor && (
+        <BikeSheet habit={bikeFor.habit} current={bikeFor.current}
+          onSave={(habit, extra) => patchDay(habit, bikeFor.day, { extra_value: extra })}
+          onClose={() => setBikeFor(null)} />
+      )}
     </div>
   )
 }

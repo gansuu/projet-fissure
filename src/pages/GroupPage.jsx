@@ -63,7 +63,7 @@ export default function GroupPage() {
   const rows = useMemo(() => {
     const ids = new Set(habits.filter(h => norm(h.name) === habitKey).map(h => h.id))
     const sums = new Map()
-    for (const l of logs) if (ids.has(l.habit_id)) sums.set(l.user_id, (sums.get(l.user_id) || 0) + Number(l.value))
+    for (const l of logs) if (ids.has(l.habit_id)) sums.set(l.user_id, (sums.get(l.user_id) || 0) + Number(l.value) + Number(l.extra_value || 0))
     return profiles
       .map(p => ({ ...p, total: sums.get(p.id) || 0 }))
       .filter(p => p.total > 0 || habits.some(h => h.user_id === p.id && norm(h.name) === habitKey))
@@ -74,7 +74,7 @@ export default function GroupPage() {
 
   return (
     <div className="page">
-      <Heading help={<>Tu vois uniquement les habitudes que tes amis ont passées en <b>Groupe</b>. Touche un joueur pour voir sa fiche. Pour apparaître ici, passe une de tes habitudes en Groupe.</>}>Le groupe</Heading>
+      <Heading help={<>Tout le monde est dans le même groupe. Tu vois uniquement les habitudes que tes amis ont passées en <b>Groupe</b>. Touche un joueur pour voir sa fiche. Pour apparaître ici, passe une de tes habitudes en Groupe.</>}>Les potes</Heading>
 
       <Segmented options={[['rank', 'Classement'], ['challenges', 'Défis']]} value={tab} onChange={setTab} />
 
@@ -102,10 +102,13 @@ export default function GroupPage() {
               {loading && <div className="empty">Chargement…</div>}
               {!loading && rows.length === 0 && <div className="empty">Aucune donnée sur cette période</div>}
               {!loading && rows.map((u, i) => (
-                <button type="button" key={u.id} className="rank" onClick={() => setSelected(u)}>
+                <button type="button" key={u.id} className={`rank${u.id === session.user.id ? ' me' : ''}`} onClick={() => setSelected(u)}>
                   <div className="pos">{i + 1}</div>
                   <div className="avatar" aria-hidden="true">{u.emoji}</div>
-                  <div style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: 16 }}>{u.username}{u.id === session.user.id ? ' (moi)' : ''}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 16 }}>{u.id === session.user.id ? 'Toi' : u.username}</div>
+                    <div className="meter"><i style={{ width: `${Math.round((u.total / (rows[0].total || 1)) * 100)}%` }} /></div>
+                  </div>
                   <div className="val">
                     <b>{fmt(u.total)}</b>
                     <span className="muted" style={{ fontSize: 12 }}>{current?.unit}</span>

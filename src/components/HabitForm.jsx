@@ -22,11 +22,12 @@ export default function HabitForm({ habit, defaultVisibility = 'private', onSave
   const [period, setPeriod] = useState(habit?.target_period || 'week')
   const [target, setTarget] = useState(habit ? String(habit.target_value ?? '') : '3')
   const [shared, setShared] = useState((habit?.visibility || defaultVisibility) === 'group')
+  const [muscles, setMuscles] = useState(!!habit?.track_muscles)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   function applyTemplate(t) {
-    setName(t.name); setEmoji(t.emoji); setKind(t.kind); setUnit(t.unit || 'pas')
+    setName(t.name); setEmoji(t.emoji); setKind(t.kind); setUnit(t.unit || 'pas'); setMuscles(!!t.track_muscles)
     setPeriod(t.target_period); setTarget(String(t.target_value))
   }
 
@@ -59,6 +60,7 @@ export default function HabitForm({ habit, defaultVisibility = 'private', onSave
       target_value,
       target_period: period,
       visibility: shared ? 'group' : 'private',
+      track_muscles: kind === 'check' && muscles,
     })
     setSaving(false)
     if (ok) onClose()
@@ -124,6 +126,14 @@ export default function HabitForm({ habit, defaultVisibility = 'private', onSave
           </>
         )}
       </Field>
+
+      {kind === 'check' && (
+        <div className="card tight">
+          <ToggleRow icon="dumbbell" label="Choisir les muscles après « Fait »"
+            help={<>Quand tu coches cette habitude, une fenêtre te demande quels muscles tu as travaillés (pecs, dos, jambes…). Pratique pour la muscu.</>}
+            on={muscles} onChange={setMuscles} />
+        </div>
+      )}
 
       <div className="card tight">
         <ToggleRow

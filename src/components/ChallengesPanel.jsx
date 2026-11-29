@@ -134,13 +134,13 @@ export default function ChallengesPanel({ habits }) {
 
       {challenges?.map(c => {
         const logs = logsById[c.id] || []
-        const total = logs.reduce((s, l) => s + Number(l.value), 0)
+        const total = logs.reduce((s, l) => s + Number(l.value) + Number(l.extra_value || 0), 0)
         const ratio = Math.min(1, total / Number(c.target))
         const reached = total >= Number(c.target)
         const upcoming = today < c.start_date
         const over = today > c.end_date
         const byUser = new Map()
-        for (const l of logs) byUser.set(l.user_id, (byUser.get(l.user_id) || 0) + Number(l.value))
+        for (const l of logs) byUser.set(l.user_id, (byUser.get(l.user_id) || 0) + Number(l.value) + Number(l.extra_value || 0))
         const contributors = [...byUser.entries()].sort((a, b) => b[1] - a[1])
         const status = upcoming ? 'À venir' : over ? (reached ? 'Réussi' : 'Terminé') : daysLeftLabel(today, c.end_date)
         return (

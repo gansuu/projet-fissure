@@ -16,11 +16,11 @@ async function fetchAll(makeQuery) {
 }
 
 // ─── AUTH ────────────────────────────────────────────
-export async function signUp(email, password, username, inviteCode) {
+export async function signUp(email, password, username) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username, invite_code: inviteCode } },
+    options: { data: { username } },
   })
   return { data, error }
 }
@@ -106,14 +106,17 @@ export async function getLogsRange(from, to) {
       .order('date', { ascending: true }).order('id', { ascending: true }))
 }
 
-export async function insertLog(userId, habitId, date, value, note = null) {
+export async function insertLog(userId, habitId, date, fields, note = null) {
+  const f = typeof fields === 'object' ? fields : { value: fields }
   const { data, error } = await supabase
-    .from('habit_logs').insert({ user_id: userId, habit_id: habitId, date, value, note }).select().single()
+    .from('habit_logs').insert({ user_id: userId, habit_id: habitId, date, note, ...f }).select().single()
   return { data, error }
 }
 
-export async function updateLog(id, value) {
-  const { error } = await supabase.from('habit_logs').update({ value }).eq('id', id)
+// fields : { value, extra_value, muscles } (un nombre seul = value)
+export async function updateLog(id, fields) {
+  const f = typeof fields === 'object' ? fields : { value: fields }
+  const { error } = await supabase.from('habit_logs').update(f).eq('id', id)
   return { error }
 }
 

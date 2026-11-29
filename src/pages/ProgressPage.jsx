@@ -3,6 +3,7 @@ import { useData } from '../context/DataContext'
 import { todayKey, addDays, mondayOf, formatDay } from '../lib/dates'
 import {
   prepareHabits, buildSeries, weekScore, periodScore, dayVal, weekSum, targetOf, unitLabel, fmt, pct,
+  activityStreak, bestStreak, muscleCounts, SCORE_GOAL,
 } from '../lib/scoring'
 import { SectionTitle, Chip, ChipRow, Bar, Heading, Segmented } from '../components/Ui'
 import Icon from '../components/Icon'
@@ -10,14 +11,15 @@ import LineChart from '../components/LineChart'
 import Heatmap from '../components/Heatmap'
 
 const SCALES = [
-  { key: 'day', label: 'Jour', hint: '30 derniers jours' },
-  { key: 'week', label: 'Semaine', hint: '12 dernières semaines' },
-  { key: 'month', label: 'Mois', hint: '12 derniers mois' },
-  { key: 'year', label: 'Année', hint: 'mois de l’année choisie' },
+  { key: 'day', label: 'Jour', now: 'Aujourd’hui', unit: ['jour', 'jours'] },
+  { key: 'week', label: 'Semaine', now: 'Cette semaine', unit: ['semaine', 'semaines'] },
+  { key: 'month', label: 'Mois', now: 'Ce mois-ci', unit: ['mois', 'mois'] },
+  { key: 'year', label: 'Année', now: 'Cette année', unit: ['mois', 'mois'] },
 ]
+const pc = v => `${Math.round(v * 100)} %`
 
 export default function ProgressPage() {
-  const { habits, idx, startDate } = useData()
+  const { habits, logs, idx, startDate } = useData()
   const today = todayKey()
   const thisYear = Number(today.slice(0, 4))
   const firstYear = Math.min(Number(startDate.slice(0, 4)), thisYear)
@@ -34,9 +36,31 @@ export default function ProgressPage() {
     () => buildSeries({ habits: used, idx, scale, today, year }),
     [used, idx, scale, today, year],
   )
-  const values = series.map(s => s.value).filter(v => v != null)
-  const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
+  const scaleInfo = SCALES.find(s => s.key === scale)
   const yearScore = periodScore(used, idx, `${year}-01-01`, `${year}-12-31`, today)
+
+  // Phrase d'explication : d'où tu viens, où tu es, quel est l'objectif
+  const pts = series.map((s, i) => ({ ...s, i })).filter(s => s.value != null)
+  const first = pts[0]
+  const last = pts[pts.length - 1]
+  const before = pts.length > 1 ? pts[pts.length - 2] : null
+  const headline = scale === 'year' ? yearScore : last?.value ?? null
+  const spans = first && last ? last.i - first.i : 0
+  let sentence = null
+  if (first && last && spans > 0) {
+    const diff = last.value - first.value
+    const lead = diff >= 0.03 ? 'Tu progresses.' : diff <= -0.03 ? 'Ça baisse un peu.' : 'Tu es stable.'
+    const unit = scaleInfo.unit[spans > 1 ? 1 : 0]
+    sentence = (
+      <><b>{lead}</b> <span>Il y a {spans} {unit}, tu étais à {pc(first.value)}.
+        {' '}{last.value >= SCORE_GOAL ? `Objectif de ${pc(SCORE_GOAL)} atteint.` : `Objectif : ${pc(SCORE_GOAL)}.`}</span></>
+    )
+  }
+  const streak = useMemo(() => activityStreak(logs, today), [logs, today])
+  const record = useMemo(() => Math.max(bestStreak(logs, today), streak), [logs, today, streak])
+  const monthScore = periodScore(prepared, idx, `${today.slice(0, 7)}-01`, today, today)
+  const mus = useMemo(() => muscleCounts(logs, mondayOf(today), addDays(mondayOf(today), 6)), [logs, today])
+  const musMax = Math.max(3, ...mus.map(m => m[1]))
 
   // Bilan hebdomadaire
   const mon = mondayOf(today)
@@ -75,11 +99,12 @@ export default function ProgressPage() {
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                   <div>
-                    <div className="muted small" style={{ fontWeight: 600 }}>{scale === 'year' ? `Score ${year}` : `Moyenne, ${SCALES.find(s => s.key === scale).hint}`}</div>
-                    <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: '-.04em', color: 'var(--accent)', lineHeight: 1.1 }}>
-                      {pct(scale === 'year' ? yearScore : avg)}
-                    </div>
+                    <div className="muted small" style={{ fontWeight: 600 }}>{scale === 'year' ? `Score ${year}` : `Score : ${scaleInfo.now.toLowerCase()}`}</div>
+                    <div className="score-big">{headline == null ? '—' : Math.round(headline * 100)}{headline != null && <small>%</small>}</div>
                   </div>
+                  {scale !== 'year' && before && (
+                    <span className={`badge-prev${last.value > before.value ? ' up' : ''}`}>{pc(before.value)} avant</span>
+                  )}
                   {scale === 'year' && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <button type="button" className="icon-btn" aria-label="Année précédente" disabled={year <= firstYear} style={{ opacity: year <= firstYear ? .35 : 1 }} onClick={() => setYear(y => y - 1)}><Icon name="left" size={16} /></button>
@@ -88,7 +113,14 @@ export default function ProgressPage() {
                     </div>
                   )}
                 </div>
-                <LineChart key={scale + habitId + year} points={series} />
+                {sentence && <div className="sentence">{sentence}</div>}
+                <LineChart key={scale + habitId + year} points={series} goal={SCORE_GOAL} />
+              </div>
+
+              <div className="mini-stats" style={{ marginTop: 4 }}>
+                <div><b>{streak}</b><span>jours de suite</span></div>
+                <div><b>{record}</b><span>record</span></div>
+                <div><b>{pct(monthScore)}</b><span>ce mois-ci</span></div>
               </div>
 
               <SectionTitle>Calendrier</SectionTitle>
@@ -118,8 +150,8 @@ export default function ProgressPage() {
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
                   <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-.04em', color: 'var(--accent)', lineHeight: 1 }}>{pct(cur)}</div>
-                  <div className="small" style={{ fontWeight: 600, color: delta == null ? 'var(--muted)' : delta >= 0 ? 'var(--accent)' : 'var(--accent2)' }}>
-                    {delta == null ? '' : `${delta >= 0 ? '+' : ''}${delta} pts sur la semaine dernière`}
+                  <div className="small" style={{ fontWeight: 600, color: delta == null ? 'var(--muted)' : delta >= 0 ? 'var(--good)' : 'var(--accent2)' }}>
+                    {prev == null ? '' : `${pct(prev)} la semaine dernière`}
                   </div>
                 </div>
                 {weekRows.map(r => (
@@ -137,6 +169,21 @@ export default function ProgressPage() {
                   </div>
                 )}
               </div>
+
+              {mus.length > 0 && (
+                <>
+                  <SectionTitle>Muscles travaillés cette semaine</SectionTitle>
+                  <div className="card">
+                    {mus.slice(0, 6).map(([name, count]) => (
+                      <div key={name} className="mus-row">
+                        <span>{name}</span>
+                        <Bar ratio={count / musMax} height={8} done />
+                        <b>{count}</b>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </>

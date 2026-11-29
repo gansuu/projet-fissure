@@ -18,15 +18,38 @@ import { addDays, mondayOf, toKey, lastDayOfMonth, addMonths, MONTHS_SHORT, pad 
 export const norm = s => (s || '').trim().toLowerCase()
 const mean = arr => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)
 
+// Total du jour = valeur saisie + pas équivalents du vélo (extra_value).
 export function buildIndex(logs) {
   const idx = new Map()
   for (const l of logs) {
     let m = idx.get(l.habit_id)
     if (!m) { m = new Map(); idx.set(l.habit_id, m) }
-    m.set(l.date, (m.get(l.date) || 0) + Number(l.value))
+    m.set(l.date, (m.get(l.date) || 0) + Number(l.value) + Number(l.extra_value || 0))
   }
   return idx
 }
+
+// Part « vélo » seule, pour l'afficher à côté des pas réels.
+export function buildExtraIndex(logs) {
+  const idx = new Map()
+  for (const l of logs) {
+    const x = Number(l.extra_value || 0)
+    if (!(x > 0)) continue
+    let m = idx.get(l.habit_id)
+    if (!m) { m = new Map(); idx.set(l.habit_id, m) }
+    m.set(l.date, (m.get(l.date) || 0) + x)
+  }
+  return idx
+}
+export const extraVal = (h, extraIdx, day) => extraIdx.get(h.id)?.get(day) || 0
+
+// Vélib' classique à allure tranquille (90 à 130 bpm) = 4,0 MET (Compendium of Physical Activities).
+// Une marche modérée = 3 MET pour environ 100 pas par minute : 1 min de vélo ≈ 100 × 4 / 3 pas.
+export const BIKE_MET = 4
+export const bikeSteps = minutes => Math.round((Number(minutes) || 0) * 100 * BIKE_MET / 3)
+
+export const SCORE_GOAL = 0.7
+export const MUSCLES = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Abdos', 'Jambes', 'Fessiers', 'Cardio']
 
 export function dayVal(h, idx, day) {
   const m = idx.get(h.id)
@@ -160,12 +183,53 @@ export function buildSeries({ habits, idx, scale, today, year }) {
   return Array.from({ length: 12 }, (_, i) => monthPoint(`${year}-${pad(i + 1)}`))
 }
 
+export const activeDaySet = logs =>
+  new Set(logs.filter(l => Number(l.value) > 0 || Number(l.extra_value) > 0).map(l => l.date))
+
+// Série indulgente : un jour sans activité est pardonné (« joker ») une fois par semaine,
+// à condition que la veille ait été active. Seuls les jours actifs sont comptés.
 export function activityStreak(logs, today) {
-  const days = new Set(logs.filter(l => Number(l.value) > 0).map(l => l.date))
+  const days = activeDaySet(logs)
   let d = days.has(today) ? today : addDays(today, -1)
   let n = 0
-  while (days.has(d) && n < 3000) { n++; d = addDays(d, -1) }
+  let sinceJoker = 99
+  for (let i = 0; i < 3000; i++) {
+    if (days.has(d)) { n++; sinceJoker++ }
+    else if (sinceJoker >= 7 && days.has(addDays(d, -1))) sinceJoker = 0
+    else break
+    d = addDays(d, -1)
+  }
   return n
+}
+
+// Plus longue série de jours actifs, avec la même tolérance
+export function bestStreak(logs, today) {
+  const days = [...activeDaySet(logs)].sort()
+  if (!days.length) return 0
+  let best = 0
+  for (const start of days) {
+    // on ne démarre qu'au début d'une série (la veille n'est pas active)
+    if (days.includes(addDays(start, -1))) continue
+    let d = start, n = 0, sinceJoker = 99
+    for (let i = 0; i < 3000 && d <= today; i++) {
+      if (days.includes(d)) { n++; sinceJoker++ }
+      else if (sinceJoker >= 7 && days.includes(addDays(d, 1))) sinceJoker = 0
+      else break
+      d = addDays(d, 1)
+    }
+    if (n > best) best = n
+  }
+  return best
+}
+
+// Muscles travaillés entre deux dates (nombre de séances par muscle)
+export function muscleCounts(logs, from, to) {
+  const out = new Map()
+  for (const l of logs) {
+    if (l.date < from || l.date > to || !l.muscles?.length) continue
+    for (const m of l.muscles) out.set(m, (out.get(m) || 0) + 1)
+  }
+  return [...out.entries()].sort((a, b) => b[1] - a[1])
 }
 
 export function habitStreak(h, idx, today) {

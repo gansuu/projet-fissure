@@ -3,30 +3,29 @@ import { useAuth } from '../context/AuthContext'
 import { useData } from '../context/DataContext'
 import { signOut } from '../lib/queries'
 import { todayKey } from '../lib/dates'
-import { prepareHabits, periodScore, activityStreak, pct } from '../lib/scoring'
+import { prepareHabits, periodScore, activityStreak, activeDaySet, pct } from '../lib/scoring'
 import { AVATAR_CHOICES } from '../lib/templates'
-import { SectionTitle, ToggleRow, Collapsible, ChipRow, Chip } from '../components/Ui'
+import { SectionTitle, ToggleRow, Collapsible, ChipRow, Chip, Segmented } from '../components/Ui'
 import Icon from '../components/Icon'
 import { StepsSync, BasicFitImport } from '../components/SyncPanel'
 import ReminderCard from '../components/ReminderCard'
 
 export default function ProfilePage() {
   const { profile, theme, setTheme, saveProfile } = useAuth()
-  const { habits, logs, idx, config } = useData()
+  const { habits, logs, idx } = useData()
   const today = todayKey()
   const year = today.slice(0, 4)
 
   const prepared = useMemo(() => prepareHabits(habits, idx), [habits, idx])
   const yearScore = periodScore(prepared, idx, `${year}-01-01`, `${year}-12-31`, today)
   const streak = activityStreak(logs, today)
-  const activeDays = new Set(logs.filter(l => Number(l.value) > 0).map(l => l.date)).size
-  const isDark = theme !== 'light'
+  const activeDays = activeDaySet(logs).size
   const sharedDefault = profile?.default_visibility === 'group'
 
   function exportCsv() {
     const byId = Object.fromEntries(habits.map(h => [h.id, h]))
-    const lines = ['date;habitude;valeur;note']
-    for (const l of logs) lines.push([l.date, `"${(byId[l.habit_id]?.name || '').replace(/"/g, '""')}"`, l.value, `"${(l.note || '').replace(/"/g, '""')}"`].join(';'))
+    const lines = ['date;habitude;valeur;pas_velo_equivalents;muscles;note']
+    for (const l of logs) lines.push([l.date, `"${(byId[l.habit_id]?.name || '').replace(/"/g, '""')}"`, l.value, l.extra_value || 0, `"${(l.muscles || []).join(', ')}"`, `"${(l.note || '').replace(/"/g, '""')}"`].join(';'))
     const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -41,7 +40,7 @@ export default function ProfilePage() {
         <div className="avatar" style={{ width: 64, height: 64, fontSize: 32 }} aria-hidden="true">{profile?.emoji || '💪'}</div>
         <div style={{ minWidth: 0 }}>
           <h1 className="h1" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile?.username}</h1>
-          <div className="muted small">Membre du groupe</div>
+          <div className="muted small">Membre du groupe Fissure</div>
         </div>
       </div>
 
@@ -65,7 +64,10 @@ export default function ProfilePage() {
 
       <SectionTitle>Réglages</SectionTitle>
       <div className="card tight">
-        <ToggleRow icon={isDark ? 'moon' : 'sun'} label={isDark ? 'Thème sombre' : 'Thème clair'} on={isDark} onChange={on => setTheme(on ? 'dark' : 'light')} />
+        <div style={{ padding: '14px 0 2px' }}>
+          <div className="field-label">Thème</div>
+          <Segmented options={[['dark', 'Sombre'], ['light', 'Clair'], ['auto', 'Auto']]} value={theme} onChange={setTheme} />
+        </div>
         <div style={{ borderTop: '1px solid var(--border)' }} />
         <ToggleRow icon={sharedDefault ? 'users' : 'lock'} label={sharedDefault ? 'Nouvelles habitudes : groupe' : 'Nouvelles habitudes : privées'}
           help={<>Réglage par défaut quand tu crées une habitude. Tu peux le changer habitude par habitude.</>}
@@ -87,18 +89,6 @@ export default function ProfilePage() {
           <ReminderCard />
         </Collapsible>
       </div>
-
-      {config.invite_code && (
-        <>
-          <SectionTitle help={<>Donne ce code à un ami pour qu’il puisse créer son compte.</>}>Inviter un ami</SectionTitle>
-          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ flex: 1, fontSize: 20, fontWeight: 800, letterSpacing: '.04em', color: 'var(--accent)' }}>{config.invite_code}</div>
-            <button type="button" className="btn ghost small" onClick={() => { try { navigator.clipboard.writeText(config.invite_code) } catch { /* sélection manuelle */ } }}>
-              <Icon name="copy" size={16} />Copier
-            </button>
-          </div>
-        </>
-      )}
 
       <div className="btn-stack" style={{ marginTop: 20 }}>
         <button type="button" className="btn ghost" onClick={exportCsv}><Icon name="download" size={18} />Exporter mes données (CSV)</button>

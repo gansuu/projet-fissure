@@ -4,7 +4,7 @@ import {
   getMyHabits, getMyLogs, getAppConfig, createHabit, updateHabit, deleteHabit,
   insertLog, updateLog, deleteLogs,
 } from '../lib/queries'
-import { buildIndex } from '../lib/scoring'
+import { buildIndex, buildExtraIndex } from '../lib/scoring'
 
 const DataContext = createContext(null)
 const OFFLINE_MSG = 'Hors ligne : reconnecte-toi à internet pour enregistrer.'
@@ -81,6 +81,7 @@ export function DataProvider({ children }) {
   }, [habits, logs, config, loading, stale, cacheKey])
 
   const idx = useMemo(() => buildIndex(logs), [logs])
+  const extraIdx = useMemo(() => buildExtraIndex(logs), [logs])
   const startDate = config.start_date || '2026-01-01'
 
   const blocked = () => {
@@ -88,35 +89,45 @@ export function DataProvider({ children }) {
     return false
   }
 
-  // Fixe la valeur d'un jour pour une habitude (0 = efface). Une seule ligne par habitude et par jour.
-  async function setDayValue(habit, day, value) {
+  // Met à jour une journée d'une habitude. patch : { value, extra_value, muscles } (champs facultatifs).
+  // Une seule ligne par habitude et par jour ; elle disparaît quand il ne reste plus rien dedans.
+  async function patchDay(habit, day, patch) {
     if (blocked()) return
-    const v = Number(value)
     const existing = logs.filter(l => l.habit_id === habit.id && l.date === day)
+    const first = existing[0]
+    const sum = k => existing.reduce((a, l) => a + Number(l[k] || 0), 0)
+    const next = {
+      value: patch.value !== undefined ? Math.max(0, Number(patch.value) || 0) : sum('value'),
+      extra_value: patch.extra_value !== undefined ? Math.max(0, Number(patch.extra_value) || 0) : sum('extra_value'),
+      muscles: patch.muscles !== undefined ? patch.muscles : (first?.muscles || []),
+    }
+    const failed = () => { setError("L'enregistrement a échoué."); reload() }
 
-    if (!(v > 0)) {
+    if (!(next.value > 0) && !(next.extra_value > 0)) {
       if (!existing.length) return
       const ids = existing.map(l => l.id)
       setLogs(prev => prev.filter(l => !ids.includes(l.id)))
       const { error } = await deleteLogs(ids)
-      if (error) { setError("L'enregistrement a échoué."); reload() }
+      if (error) failed()
       return
     }
 
     if (existing.length) {
-      const [first, ...rest] = existing
-      const restIds = rest.map(l => l.id)
-      setLogs(prev => prev.filter(l => !restIds.includes(l.id)).map(l => (l.id === first.id ? { ...l, value: v } : l)))
-      const { error } = await updateLog(first.id, v)
+      const restIds = existing.slice(1).map(l => l.id)
+      setLogs(prev => prev.filter(l => !restIds.includes(l.id)).map(l => (l.id === first.id ? { ...l, ...next } : l)))
+      const { error } = await updateLog(first.id, next)
       if (!error && restIds.length) await deleteLogs(restIds)
-      if (error) { setError("L'enregistrement a échoué."); reload() }
+      if (error) failed()
       return
     }
 
-    const { data, error } = await insertLog(userId, habit.id, day, v)
+    const { data, error } = await insertLog(userId, habit.id, day, next)
     if (error) { setError("L'enregistrement a échoué."); return }
     setLogs(prev => [...prev, data])
   }
+
+  // Fixe la valeur d'un jour (0 = efface). Les pas du vélo et les muscles sont conservés.
+  const setDayValue = (habit, day, value) => patchDay(habit, day, { value })
 
   async function saveHabit(habit) {
     if (blocked()) return false
@@ -137,8 +148,8 @@ export function DataProvider({ children }) {
 
   return (
     <DataContext.Provider value={{
-      habits, logs, idx, config, startDate, loading, error, setError, online, stale,
-      reload, setDayValue, saveHabit, removeHabit,
+      habits, logs, idx, extraIdx, config, startDate, loading, error, setError, online, stale,
+      reload, setDayValue, patchDay, saveHabit, removeHabit,
     }}>
       {children}
     </DataContext.Provider>

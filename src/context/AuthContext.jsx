@@ -8,7 +8,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [theme, setThemeState] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'))
+  const [theme, setThemeState] = useState('dark') // 'dark' (défaut) | 'light' | 'auto'
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -28,7 +28,16 @@ export function AuthProvider({ children }) {
 
   // Le thème suit le profil et s'applique à toute la page
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    const mq = window.matchMedia?.('(prefers-color-scheme: light)')
+    const apply = () => {
+      const resolved = theme === 'auto' ? (mq?.matches ? 'light' : 'dark') : theme
+      document.documentElement.setAttribute('data-theme', resolved)
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'light' ? '#f1f2f7' : '#0b0e12')
+    }
+    apply()
+    if (theme !== 'auto' || !mq) return
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
   }, [theme])
 
   async function fetchProfile(userId) {
@@ -39,7 +48,7 @@ export function AuthProvider({ children }) {
       else data = JSON.parse(localStorage.getItem(cacheKey)) // hors-ligne : dernier profil connu
     } catch { /* stockage indisponible */ }
     setProfile(data)
-    if (data?.theme === 'light' || data?.theme === 'dark') setThemeState(data.theme)
+    if (['light', 'dark', 'auto'].includes(data?.theme)) setThemeState(data.theme)
     setLoading(false)
   }
 
