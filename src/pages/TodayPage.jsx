@@ -12,12 +12,11 @@ import Icon from '../components/Icon'
 
 const isSteps = h => h.kind === 'count' && norm(h.unit) === 'pas'
 
-function HabitTile({ h, day, idx, extraIdx, logs, setDayValue, onMuscles, onBike }) {
+function HabitTile({ h, day, idx, extraIdx, logs, setDayValue, patchDay, onMuscles, onBike }) {
   const [draft, setDraft] = useState(null)
   const isDayHabit = h.target_period === 'day'
   const total = dayVal(h, idx, day)
   const extra = extraVal(h, extraIdx, day)
-  const real = Math.max(0, total - extra)
   const wsum = weekSum(h, idx, mondayOf(day))
   const target = targetOf(h)
   const progress = isDayHabit ? total : wsum
@@ -70,7 +69,10 @@ function HabitTile({ h, day, idx, extraIdx, logs, setDayValue, onMuscles, onBike
   // ── Quantité ou durée : une case où l'on tape son chiffre ──
   const commit = () => {
     if (draft === null) return
-    setDayValue(h, day, Math.max(0, Number(String(draft).replace(/\s/g, '').replace(',', '.')) || 0))
+    const typed = Math.max(0, Number(String(draft).replace(/\s/g, '').replace(',', '.')) || 0)
+    // Le champ affiche le total du jour (pas réels + vélo) : on garde la part vélo, sauf si le total tapé est plus petit.
+    if (extra > 0) patchDay(h, day, { value: Math.max(0, typed - extra), extra_value: Math.min(extra, typed) })
+    else setDayValue(h, day, typed)
     setDraft(null)
   }
   const sub = isDayHabit ? `sur ${fmt(target)} ${unit}` : `${fmt(wsum)} sur ${fmt(target)} ${unit} cette sem.`
@@ -84,7 +86,7 @@ function HabitTile({ h, day, idx, extraIdx, logs, setDayValue, onMuscles, onBike
       {target > 0 && <div className="tile-bar"><i style={{ width: `${Math.round(ratio * 100)}%` }} /></div>}
       <div className="num-row">
         <input id={`v-${h.id}`} className="num-input" type="text" inputMode="decimal" autoComplete="off"
-          value={draft ?? (real ? String(real) : '')} placeholder={unit}
+          value={draft ?? (total ? String(Math.round(total)) : '')} placeholder={unit}
           aria-label={`${h.name}, ${unit} du jour`}
           onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
         {isSteps(h) && (
@@ -93,7 +95,7 @@ function HabitTile({ h, day, idx, extraIdx, logs, setDayValue, onMuscles, onBike
           </button>
         )}
       </div>
-      <div className="extra-note">{extra > 0 ? `dont ${fmt(extra)} pas équivalents vélo` : ''}</div>
+      <div className="extra-note">{extra > 0 ? `dont ${fmt(extra)} grâce au vélo` : ''}</div>
     </div>
   )
 }
@@ -185,7 +187,7 @@ export default function TodayPage({ go }) {
       )}
       <div className="tiles">
         {active.map(h => (
-          <HabitTile key={h.id + day} h={h} day={day} idx={idx} extraIdx={extraIdx} logs={logs} setDayValue={setDayValue}
+          <HabitTile key={h.id + day} h={h} day={day} idx={idx} extraIdx={extraIdx} logs={logs} setDayValue={setDayValue} patchDay={patchDay}
             onMuscles={(habit, d, initial) => setMuscleFor({ habit, day: d, initial })}
             onBike={(habit, d, current) => setBikeFor({ habit, day: d, current })} />
         ))}

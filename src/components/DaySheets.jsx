@@ -42,7 +42,7 @@ export function BikeSheet({ habit, current = 0, onSave, onClose }) {
         <b>{fmt(steps)} <span>pas</span></b>
       </div>
       <p className="muted small" style={{ margin: '8px 0 16px' }}>
-        Pour un Vélib’ à allure tranquille (90 à 130 bpm). Ajouté à part de tes pas réels.
+        Pour un Vélib’ à allure tranquille (90 à 130 bpm). Ajouté directement à tes pas du jour.
         {current > 0 && <> Déjà ajouté aujourd’hui : {fmt(current)} pas.</>}
       </p>
 
